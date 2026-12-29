@@ -138,3 +138,23 @@ test('qualifier age accounts for birthdays before year end',()=>{
  assert(!matchMeet(meets[0],'BPU','','','','Tested',''))
  assert(!matchMeet(meets[0],'ABPU','','','','Untested',''))
 })
+
+import {loadBar,barDiagram} from '../src/plates.ts'
+test('plate counts per side include the 20 kg bar',()=>{
+ assert.deepEqual(loadBar(20).plates,[])
+ assert.deepEqual(loadBar(210).plates.map(x=>[x.kg,x.count]),[[25,3],[20,1]])
+ assert.equal(barDiagram(210,'Deadlift').match(/data-kg="25"/g).length,6)
+ assert.equal(barDiagram(210,'Deadlift').match(/data-kg="20"/g).length,2)
+ assert.match(barDiagram(211,'Deadlift'),/Nearest load/)
+ assert.equal(loadBar(19),null)
+ assert.equal(loadBar(NaN),null)
+ assert.equal(loadBar(701),null)
+})
+test('every supported bar load matches both plate stacks',()=>{
+ for(let w=20;w<=700;w+=2.5){
+  const {total,plates}=loadBar(w)
+  assert.equal(total,w)
+  assert.equal(20+2*plates.reduce((acc,p)=>acc+p.count*p.kg,0),w)
+  assert.equal(barDiagram(w,'Deadlift').split('data-kg=').length-1,2*plates.reduce((acc,p)=>acc+p.count,0))
+ }
+})

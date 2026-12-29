@@ -1,4 +1,4 @@
-export type Profile = {age:number, yearAge:number, weight:number, sex:string, gear:string, event:string,
+export type Profile = {name?:string,age:number, yearAge:number, weight:number, sex:string, gear:string, event:string,
   s:number,b:number,d:number, source:string,date:string, tested:string}
 type Tables = Record<string,Record<string,number>>
 export const names:Record<string,string>={BP:'British Powerlifting',ABPU:'ABPU',BPU:'BPU',BDFPA:'BDFPA','WRPF-UK':'WRPF UK','GPC-GB':'GPC-GB',UKIPL:'UKIPL',BPF:'BPF / WPU','GPC-Scotland':'GPC Scotland',UKPU:'UKPU'}

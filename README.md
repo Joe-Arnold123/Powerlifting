@@ -4,6 +4,12 @@
 
 A static, browser-based UK powerlifting planner. All features are free. No account, backend, analytics, database server or secret key required.
 
+## Lifter profiles and plate display
+
+On the first visit, search by name and select a meet result, or enter lifts manually. Confirm the ages and save the profile. The site stores one profile per browser in local storage under `piq-v1`. Edit profile → Clear saved profile removes it. Meet finder and Sources are available without a profile.
+
+The overview draws both sides of a 20 kg bar for the deadlift, or the selected lift for a single-lift profile. The plate counts are per side. The diagram uses 25, 20, 15, 10, 5, 2.5 and 1.25 kg plates without additional collar weight. For other increments the diagram labels the nearest load. Comparisons use the original lift.
+
 ## Cloud build and optional data refresh
 
 For an offline rebuild see START-HERE.md. To generate a new index use Node 24 and Python 3.11+ from the project root. Download the bulk ZIP linked at https://openpowerlifting.gitlab.io/opl-csv/bulk-csv.html as results.zip. Use a fresh dist directory for a new snapshot.

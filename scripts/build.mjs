@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 const read = name=>readFileSync(name,'utf8')
 const tables=JSON.parse(read('src/standards.json'))
 assert.ok(Object.keys(tables.tables).length>=420)
-const script=['engine','meets','app','panels'].map(name=>stripTypeScriptTypes(read('src/'+name+'.ts')).replace(/^export /gm,'')).join('\n')
+const script=['engine','meets','plates','app','panels'].map(name=>stripTypeScriptTypes(read('src/'+name+'.ts')).replace(/^export /gm,'')).join('\n')
 cpSync('public','dist',{recursive:true})
 writeFileSync('dist/app.js','"use strict";\nconst standards = '+JSON.stringify(tables)+';\n'+script)
 writeFileSync('dist/.nojekyll','')

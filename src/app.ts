@@ -5,15 +5,15 @@ const esc=(s:any)=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(
 const kilo=(v:number)=>Number(v.toFixed(2))+' kg'
 const dateText=(v:string)=>new Date(v+'T12:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})
 const meta=(window as any).iqMeta,dialog=$('dialog') as HTMLDialogElement
-const demo:Profile={age:26,yearAge:27,sex:'M',weight:96,gear:'Raw',event:'SBD',s:195,b:125,d:240,source:'gym',date:'',tested:'na'}
-let p={...demo},example=true
+let p:Profile|null=null
+let storageWarning=''
 const equipment=['Raw','Wraps','Single-ply','Multi-ply','Unlimited']
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/London'}).format(new Date())
 try{
  const v=JSON.parse(localStorage.getItem('piq-v1')||'null')
  if(v&&equipment.includes(v.gear)&&Object.keys(disciplines).includes(v.event)&&['M','F'].includes(v.sex)&&
     [v.age,v.yearAge,v.weight,v.s,v.b,v.d].every(Number.isFinite)&&v.age>=13&&v.yearAge>=13&&v.weight>0&&score(v)>0&&
-    (v.source==='gym'||validDate(v.date)&&v.date<=today())){p=v;example=false}
+    (v.source==='gym'||validDate(v.date)&&v.date<=today())){p={...v,name:typeof v.name==='string'?v.name:''}}
 }catch{}
 const paths:Record<string,string>={
  overview:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
@@ -35,7 +35,7 @@ const box=(s:string)=>'<section class="box">'+s+'</section>'
 const mes=(s:string)=>'<p class="muted">'+s+'</p>'
 const note=(s:string)=>'<div class="note">'+s+'</div>'
 const pick=(id:string,title:string,list:Record<string,string>,sel='')=>'<label>'+title+'<select id="'+id+'">'+Object.entries(list).sort(([a],[b])=>!a?-1:!b?1:id==='month'?Number(a)-Number(b):id==='pw'?parseFloat(a)-parseFloat(b)||a.length-b.length:0).map(([k,s])=>'<option value="'+esc(k)+'" '+(k===sel?'selected':'')+'>'+esc(s)+'</option>').join('')+'</select></label>'
-const field=(key:string,title:string,v:number,min=0,max=700,step='0.01')=>'<label>'+title+'<input required type="number" id="'+key+'" value="'+v+'" min="'+min+'" max="'+max+'" step="'+step+'"></label>'
+const field=(key:string,title:string,v:number|undefined,min=0,max=700,step='0.01')=>'<label>'+title+'<input required type="number" inputmode="decimal" id="'+key+'" value="'+(v??'')+'" min="'+min+'" max="'+max+'" step="'+step+'"></label>'
 const options=(ls:string[])=>Object.fromEntries(ls.map(x=>[x,x]))
 let openerButton:HTMLElement|null=null
 dialog.addEventListener("close",()=>{if(!dialog.open)openerButton?.focus()})
@@ -47,16 +47,28 @@ function modal(title:string,body:string){
  $('#modal h2').id='dialog-title'
  $('#modal button').focus()
 }
-function edit(v:Profile=p){
- modal('Lifter profile',mes('Enter a single meet result or use gym lifts to explore targets. Everything stays in this browser.')+
+function edit(v:Partial<Profile>=p||{}){
+ const creating=!p
+ modal('Lifter profile',mes('Save one meet result or your gym lifts as the default for this browser.')+
  '<form id="form"><div class="fields">'+
+ '<label class="full-field">Name (optional)<input id="lifterName" maxlength="100" autocomplete="off" value="'+esc(v.name||'')+'"></label>'+
  pick('event','Discipline',disciplines,v.event)+pick('sex','Category',{M:'Men',F:'Women'},v.sex)+
  field('weight','Bodyweight (kg)',v.weight,20,400)+pick('gear','Equipment',options(equipment),v.gear)+
  field('age','Age at qualifier',v.age,13,100,'1')+field('yearAge','Age on 31 Dec 2027',v.yearAge,13,100,'1')+
  field('s','Squat (kg)',v.s)+field('b','Bench (kg)',v.b)+field('d','Deadlift (kg)',v.d)+
  pick('source','Result type',{gym:'Gym lifts',...names,other:'Other meet'},v.source)+
- '<label>Meet date<input type="date" id="date" value="'+esc(v.date)+'"></label>'+
- pick('tested','Meet division',{na:'Unconfirmed',yes:'Tested',no:'Untested'},v.tested)+'</div><p id="invalid" role="alert"></p><div class="spread"><button type="button" data-reset class="link small">Clear saved profile</button><button class="black" type="submit">Apply profile</button></div></form>')
+ '<label>Meet date<input type="date" id="date" value="'+esc(v.date||'')+'"></label>'+
+ pick('tested','Meet division',{na:'Unconfirmed',yes:'Tested',no:'Untested'},v.tested)+'</div><p id="invalid" role="alert"></p><div class="spread">'+(creating?'<button type="button" class="link small" data-close>Cancel</button>':'<button type="button" data-reset class="link small">Clear saved profile</button>')+'<button class="black" type="submit">Save profile</button></div></form>')
+ const updateEvent=()=>{
+  const ev=ui('event')
+  for(const id of ['s','b','d']){
+   const input=document.getElementById(id) as HTMLInputElement
+   input.disabled=ev!=='SBD'&&ev!==id.toUpperCase()
+   input.parentElement!.hidden=input.disabled
+   input.parentElement!.style.display=input.disabled?'none':''
+  }
+ }
+ $('#event').onchange=updateEvent;updateEvent()
  const updateSource=()=>{
    const gym=ui('source')==='gym'
    for(const k of ['date','tested'])(document.getElementById(k) as HTMLInputElement).disabled=gym
@@ -66,13 +78,13 @@ function edit(v:Profile=p){
  $('#source').onchange=updateSource;updateSource()
  $('#form').onsubmit=e=>{
   e.preventDefault()
-  const q:Profile={age:+ui('age'),yearAge:+ui('yearAge'),weight:+ui('weight'),s:+ui('s'),b:+ui('b'),d:+ui('d'),source:ui('source'),event:ui('event'),sex:ui('sex'),gear:ui('gear'),tested:ui('tested'),date:ui('date')}
+  const q:Profile={name:ui('lifterName').trim(),age:+ui('age'),yearAge:+ui('yearAge'),weight:+ui('weight'),s:+ui('s'),b:+ui('b'),d:+ui('d'),source:ui('source'),event:ui('event'),sex:ui('sex'),gear:ui('gear'),tested:ui('tested'),date:ui('date')}
   if(!score(q)||(q.event==='SBD'&&!(q.s&&q.b&&q.d))){$('#invalid').textContent='Enter a positive weight for each lift in the selected discipline.';return}
   if(q.source==='gym'){q.date='';q.tested='na'}
   else if(!validDate(q.date)||q.date>today()){$('#invalid').textContent='Use a completed meet date or select gym lifts.';return}
   else if(!ageConsistent(q.age,q.yearAge,q.date)){$('#invalid').textContent='Check both ages against the meet date. Use your age on the day and on 31 December 2027.';return}
-  p=q;example=false
-  try{localStorage.setItem('piq-v1',JSON.stringify(p))}catch{}
+  p=q;storageWarning=''
+  try{localStorage.setItem('piq-v1',JSON.stringify(p))}catch{storageWarning='Your browser blocked saving. This profile is only available on the current page.'}
   dialog.close();render()
  }
 }
@@ -104,18 +116,40 @@ function showMeet(m:string[],full=false){
  const caption=feds.replace(/WRPF-UK/g,'WRPF UK').replace('ABPU BPU','A/BPU').replace('UKIPL GPC-GB','UKIPL + GPC')
  return '<a class="meet" href="'+links[url]+'" target="_blank" rel="noopener"><div class="cal"><span>'+day[1]+'</span>'+day[0]+'</div><div><b>'+title+'</b><small>'+place+' · '+caption+'</small>'+(full?'<small>'+(end?'Through '+dateText('2027-'+end)+' · ':'')+(ev==='All'?'Full & single lifts':ev==='Check'?'Check disciplines':ev.split(' ').map(x=>disciplines[x]).join(' / '))+(info.testing?' · '+info.testing.replace(' ',' / '):'')+(info.gear?' · '+info.gear.replace(/ /g,' / '):'')+(extra?' · '+extra:'')+'</small>':'')+'</div>'+icon('out')+'</a>'
 }
-const profile=()=>'<div class="spread down"><b>'+(example?'Example profile':'Your profile')+' · '+kilo(p.weight)+' · '+p.gear+' · '+disciplines[p.event]+'</b><button class="go" data-edit>Change lifts '+icon('edit')+'</button></div>'
-function overview(){
+const profile=(p:Profile)=>'<div class="spread down"><b>'+esc(p.name||'Your profile')+' · '+kilo(p.weight)+' · '+p.gear+' · '+disciplines[p.event]+'</b><button class="go" data-edit>Change lifts '+icon('edit')+'</button></div>'
+function startProfile(){
+ return `<section class="hero welcome">
+  <div class="intro">
+   <div class="eyebrow">OpenPowerlifting · ${dateText(meta.snapshot)}</div>
+   <h2>Find your lifts</h2>
+   <p>Search for your name and choose a meet result to save as your profile in this browser.</p>
+   <form id="starter"><input aria-label="Full name" id="firstQuery" placeholder="First name and surname" required minlength="3" autocomplete="off"><button type="submit">Search ${icon('next')}</button></form>
+   <button class="manual" data-edit>Enter lifts manually</button>
+  </div>
+  <svg aria-hidden="true" class="discs" viewBox="0 0 360 250">
+   <defs><g id="disc"><circle r="109" stroke="#101918" stroke-width="4"/><circle r="102" fill="none" stroke="white" stroke-opacity=".26" stroke-width="2"/><circle r="86" fill="none" stroke="#101918" stroke-opacity=".2" stroke-width="5"/><circle r="36" fill="#a9b7be" stroke="#162323" stroke-opacity=".28" stroke-width="6"/><circle r="24" fill="#142323" stroke="#e2e9ec" stroke-width="3"/></g></defs>
+   <use href="#disc" x="242" y="113" fill="#f7bf37"/><use href="#disc" x="181" y="124" fill="#307ce1"/>
+   <g transform="translate(120 136) rotate(-13)" fill="#f04540"><use href="#disc"/>
+    <g fill="#fff" font-weight="800" text-anchor="middle"><text y="-52" font-size="16" letter-spacing="1">PLATFORM IQ</text><text x="-60" y="8" font-size="24">25</text><text x="60" y="8" font-size="24">25</text><text y="65" font-size="18" letter-spacing="3">KG</text></g>
+   </g>
+  </svg>
+ </section>`
+}
+function upcoming(event?:string){
+ const list=meets.filter(m=>(!event||m[4]==='All'||m[4].split(' ').includes(event))&&(!event||!m[7]?.startsWith('Full'))&&'2027-'+(m[6]||m[0])>=today()).slice(0,4)
+ return box(head('Upcoming meets',go('meets','View all'))+(list.length?list.map(m=>showMeet(m)).join(''):mes('Check the official calendar for new dates.')))
+}
+function overview(p:Profile){
  const rules=compare(p,standards.tables).filter(x=>x.known)
- const hero='<section class="hero"><img src="./bar.svg" alt=""><div class="eyebrow">'+(example?'Example':'Your')+' · '+(p.event==='SBD'?'Powerlifting total':disciplines[p.event])+'</div><div class="mass">'+score(p)+'<i>kg</i></div><p>'+kilo(p.weight)+' · '+p.gear+' · '+(p.source==='gym'?'Gym lifts':'Meet result')+'</p><div class="lifts">'+['Squat','Bench','Deadlift'].map((s,i)=>item(s,p.event==='SBD'||p.event==='SBD'[i]?[p.s,p.b,p.d][i]+' <span>kg</span>':'—')).join('')+'</div></section>'
- const list=meets.filter(m=>(m[4]==='All'||m[4].split(' ').includes(p.event))&&!m[7]?.startsWith('Full')&&'2027-'+(m[6]||m[0])>=today()).slice(0,4)
+ const lift=p.event==='S'?'Squat':p.event==='B'?'Bench':'Deadlift'
+ const hero='<section class="hero summary"><div class="stats"><div class="eyebrow">'+esc(p.name||'Your profile')+' · '+(p.event==='SBD'?'Powerlifting total':disciplines[p.event])+'</div><div class="mass">'+score(p)+'<i>kg</i></div><p>'+kilo(p.weight)+' · '+p.gear+' · '+(p.source==='gym'?'Gym lifts':'Meet result')+'</p><div class="lifts">'+['Squat','Bench','Deadlift'].map((s,i)=>item(s,p.event==='SBD'||p.event==='SBD'[i]?[p.s,p.b,p.d][i]+' <span>kg</span>':'—')).join('')+'</div></div>'+barDiagram(p.event==='SBD'?p.d:score(p),lift)+'</section>'
  return hero+'<div class="split">'+box(head('Qualification gaps',go('qualify','Compare all'))+
- (rules.length?rules.slice(0,3).map(x=>rule(x)).join(''):note('No verified table matches these settings. Check the federation sources.'))+mes('Strength comparison only. A result, invitation and confirmed entry are separate steps.'))+box(head('Upcoming meets',go('meets','View all'))+(list.map(m=>showMeet(m)).join('')||mes('Check the official calendar for new dates.')))+'</div>'
+ (rules.length?rules.slice(0,3).map(x=>rule(x)).join(''):note('No verified table matches these settings. Check the federation sources.'))+mes('Strength comparison only. A result, invitation and confirmed entry are separate steps.'))+upcoming(p.event)+'</div>'
 }
-function qualify(){
- return box(head('2027 standards')+profile()+note('Compare strength, then check the entry route. A result, invitation and confirmed entry are separate. A strength target alone never confirms eligibility. All dates and rules are snapshots.')+pick('which','Show',{all:'All divisions',yes:'Tested routes',no:'Untested routes',match:'Matched tables'}))+'<div class="cards down" id="rules"></div>'
+function qualify(p:Profile){
+ return box(head('2027 standards')+profile(p)+note('Compare strength, then check the entry route. A result, invitation and confirmed entry are separate. A strength target alone never confirms eligibility. All dates and rules are snapshots.')+pick('which','Show',{all:'All divisions',yes:'Tested routes',no:'Untested routes',match:'Matched tables'}))+'<div class="cards down" id="rules"></div>'
 }
-function fillRules(){
+function fillRules(p:Profile){
  const t=ui('which')
  $('#rules').innerHTML=compare(p,standards.tables).filter(x=>t==='all'||(t==='match'?x.known:testLabel(x.fed)===(t==='yes'?'Tested':'Untested'))).map(r=>rule(r,true)).join('')||note('No table matched. Try all divisions.')
 }

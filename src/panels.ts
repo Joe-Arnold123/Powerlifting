@@ -4,8 +4,8 @@ function recordLinks(){
  nationsEN:'England',nationsNI:'Northern Ireland',nationsSC:'Scotland',nationsWA:'Wales'
  }).map(([key,title])=>link(key,title)).join('')+'</div>'
 }
-function records(){
- $('#view').innerHTML=box(head('Record comparisons')+profile()+
+function records(p:Profile){
+ $('#view').innerHTML=box(head('Record comparisons')+profile(p)+
  note('Choose a published column to compare with your lifts. Columns include listed standards. Matching a mark does not establish an age entitlement or a record.')+
  pick('recordFed','Federation',{BP:names.BP,BDFPA:'BDFPA · GBR full power'},p.source==='BDFPA'?'BDFPA':'BP')+
  '<div id="columns"></div><div id="recordList" aria-live="polite"></div>')+
@@ -66,20 +66,22 @@ async function search(){
  }
  if(!$('#found'))return
  matches=cache.filter(r=>norm(r[0]).startsWith(name)).sort((a,b)=>b[1].localeCompare(a[1]))
- $('#found').innerHTML=mes(matches.length?(matches.length+' meet results · newest first · showing up to 50'):'No match. Try the first letters of the full name as listed by OpenPowerlifting.')+matches.slice(0,50).map((r,i)=>'<button class="person" data-result="'+i+'">'+esc(r[0])+' · '+kilo(r[12])+'<small>'+esc([r[1],r[2],r[5],r[4],kilo(r[7])+' BW'].join(' · '))+'</small></button>').join('')
- }catch{if($('#found')&&ticket===request)$('#found').textContent='Could not open this results file. Try a current browser and check that the whole data folder was extracted.'}
+ $('#found').innerHTML=mes(matches.length?(matches.length+' meet results · newest first · showing up to 50'):'No match. Try the first few letters of your full name.')+matches.slice(0,50).map((r,i)=>'<button class="person" data-result="'+i+'">'+esc(r[0])+' · '+kilo(r[12])+'<small>'+esc([r[1],r[2],r[5],r[4],kilo(r[7])+' BW'].join(' · '))+'</small></button>').join('')
+ if(!matches.length)$('#found').insertAdjacentHTML('beforeend','<button class="link down" data-manual>Enter lifts manually</button>')
+ }catch{if($('#found')&&ticket===request)$('#found').textContent='Could not load results. Check your connection or enter your lifts manually.'}
 }
-function openSearch(){
+function openSearch(query=''){
  ++request
  modal('Find a lifter',mes('Search by given name first. Select one result to review before saving. Results come from the '+dateText(meta.snapshot)+' OpenPowerlifting snapshot.')+'<form id="lookup" class="bar down"><label>Full name<input id="query" required minlength="3" placeholder="First name and surname" autocomplete="off"></label><button class="black">Search</button></form><div id="found" aria-live="polite"></div>')
  $('#lookup').onsubmit=e=>{e.preventDefault();search()};$('#query').focus()
+ if(query){($('#query') as HTMLInputElement).value=query;search()}
 }
 function useResult(r:Result){
  const [,date,fed,sex,gear,event,age,weight,s,b,d,tested]=r
  const source=Object.prototype.hasOwnProperty.call(names,fed)?fed:'other'
  const actual=Math.floor(age)
  if(!equipment.includes(gear)){$('#found').textContent='Unsupported equipment. Enter a different result.';return}
- edit({date,source,sex,gear,event:event==='BD'?'D':event,age:actual||0,yearAge:0,weight,s,b,d,tested:tested?'yes':'na'})
+ edit({name:r[0],date,source,sex,gear,event:event==='BD'?'D':event,age:actual||0,yearAge:0,weight,s,b,d,tested:tested?'yes':'na'})
  $('#yearAge').value=''
  if(!actual)$('#age').value=''
  $('#form').insertAdjacentHTML('beforebegin',note('Imported from '+esc(fed)+'. Verify age, division and any federation recognition. Enter age at the end of 2027. '+(event==='BD'?'Push-pull imported in deadlift view. ':'')+'Check single-lift rules separately.'))
@@ -89,10 +91,10 @@ function sources(){
  note(meta.results.toLocaleString('en-GB')+' placed results indexed worldwide · '+dateText(meta.snapshot)+' · '+meta.podiums.toLocaleString('en-GB')+' UK and Isle of Man podium results from 2021 onwards.')+
  mes('Search includes placed lifters with a listed bodyweight and total in supported disciplines. Some ages are estimates. Tested BPU entries are grouped under ABPU for browsing. Confirm the original division.')+
  '<div class="cardlink down"><a class="go" href="https://openpowerlifting.gitlab.io/opl-csv/bulk-csv.html">OpenPowerlifting data ↗</a>'+link('BPreg','Home nations')+link('BPrc','BP records')+link('waCal','Wales')+link('niCal','Northern Ireland')+link('scCal','Scotland')+link('scot','Scottish qualification')+link('BPsub','BP sub-juniors')+link('BPbench','BP bench')+link('routes','A/BPU recognition')+link('arnold','Arnold')+link('iplqt','UKIPL standards')+link('combined','Combined finals')+'</div>')+
- '<div class="cards down">'+compare(p,standards.tables).map(r=>box(head(names[r.fed])+mes(({BP:'Classic sub-junior totals, classic and equipped bench across age classes. Classic and equipped records are dated comparisons.',ABPU:'Tested British full power, bench and deadlift tables. Single lifts combine single-ply, multi-ply and unlimited. The inconsistent M3/M4 single-lift header is excluded.',BPU:'Untested British full power, bench and deadlift tables. Single lifts combine single-ply, multi-ply and unlimited. The inconsistent M3/M4 single-lift header is excluded.',BDFPA:'Individual minimum openers for unequipped and equipped categories. Selected full-power records from 1 August 2026. Ambiguous entries excluded.','WRPF-UK':'Qualification dates and routes only. Check class totals with WRPF.'} as Record<string,string>)[r.fed]||r.note)+'<div class="cardlink">'+link(r.fed,'Listings')+(r.url!==r.fed?link(r.url,'Rules'):'')+'</div>')).join('')+'</div>'
+ '<div class="cards down">'+(p?compare(p,standards.tables):Object.keys(names).map(fed=>({fed,note:'See the organiser for entry requirements.'}))).map(r=>box(head(names[r.fed])+mes(({BP:'Classic sub-junior totals, classic and equipped bench across age classes. Classic and equipped records are dated comparisons.',ABPU:'Tested British full power, bench and deadlift tables. Single lifts combine single-ply, multi-ply and unlimited. The inconsistent M3/M4 single-lift header is excluded.',BPU:'Untested British full power, bench and deadlift tables. Single lifts combine single-ply, multi-ply and unlimited. The inconsistent M3/M4 single-lift header is excluded.',BDFPA:'Individual minimum openers for unequipped and equipped categories. Selected full-power records from 1 August 2026. Ambiguous entries excluded.','WRPF-UK':'Qualification dates and routes only. Check class totals with WRPF.'} as Record<string,string>)[r.fed]||r.note)+'<div class="cardlink">'+link(r.fed,'Listings')+(r.url!==r.fed?link(r.url,'Rules'):'')+'</div>')).join('')+'</div>'
 }
-function podiums(){
- $('#view').innerHTML=box(head('Historical podiums')+mes('Match the sex, discipline and equipment in your profile. Select the exact class and division used at the meet. Only recorded places appear.')+profile()+'<div id="pod" class="down">Loading results…</div>')
+function podiums(p:Profile){
+ $('#view').innerHTML=box(head('Historical podiums')+mes('Match the sex, discipline and equipment in your profile. Select the exact class and division used at the meet. Only recorded places appear.')+profile(p)+'<div id="pod" class="down">Loading results…</div>')
  function start(){
   if(!$('#pod'))return
   const all=((window as any).iqPodiums as any[][]).filter(r=>r[2]===p.sex&&r[3]===p.gear&&r[4]===p.event)
@@ -118,21 +120,39 @@ function render(){
  const k=location.hash.slice(1),page=Object.prototype.hasOwnProperty.call(pages,k)?k:'overview'
  $('nav').innerHTML=Object.entries(pages).map(([x,label])=>'<a '+(page===x?'aria-current="page" class="on"':'')+' href="#'+x+'">'+icon(x)+label+'</a>').join('')
  $('h1').textContent=pages[page];document.title=pages[page]+' · PlatformIQ'
- if(page==='records')records()
- else if(page==='podiums')podiums()
- else $('#view').innerHTML=page==='overview'?overview():page==='qualify'?qualify():page==='meets'?finder():sources()
- if(page==='qualify'){$('#which').onchange=fillRules;fillRules()}
- if(page==='meets'){$('#view .filters').oninput=fillMeets;fillMeets()}
+ const current=p
+ const needsProfile=!current&&!['meets','sources'].includes(page)
+ const headerActions=$('header .row')
+ headerActions.style.display=needsProfile?'none':'flex'
+ $('#edit').textContent=current?'Edit profile':'Create profile'
+ if(page==='meets'){
+  $('#view').innerHTML=finder();$('#view .filters').oninput=fillMeets;fillMeets()
+ }else if(page==='sources')$('#view').innerHTML=sources()
+ else if(!current){
+  $('#view').innerHTML=startProfile()+(page==='overview'?'<div class="down upcoming">'+upcoming()+'</div>':'')
+  $('#starter').onsubmit=e=>{e.preventDefault();openSearch(ui('firstQuery').trim())}
+ }else if(page==='records')records(current)
+ else if(page==='podiums')podiums(current)
+ else if(page==='qualify'){
+  $('#view').innerHTML=qualify(current)
+  $('#which').onchange=()=>fillRules(current);fillRules(current)
+ }else $('#view').innerHTML=overview(current)
+ if(storageWarning)$('#view').insertAdjacentHTML('afterbegin',note(storageWarning))
  window.scrollTo(0,0)
 }
 document.addEventListener('click',e=>{
  const btn=(e.target as Element).closest('button')
  if(!btn)return
  if(btn.hasAttribute('data-edit'))edit()
+ if(btn.hasAttribute('data-manual'))edit({})
  if(btn.hasAttribute('data-close'))dialog.close()
  if(btn.hasAttribute('data-find'))openSearch()
  if(btn.dataset.result)useResult(matches[Number(btn.dataset.result)])
- if(btn.hasAttribute('data-reset')){try{localStorage.removeItem('piq-v1')}catch{}p={...demo};example=true;dialog.close();render()}
+ if(btn.hasAttribute('data-reset')){
+  storageWarning=''
+  try{localStorage.removeItem('piq-v1')}catch{storageWarning='Your browser blocked clearing saved data. Check your site settings.'}
+  p=null;dialog.close();render()
+ }
 })
 window.onhashchange=()=>{dialog.close();render();$('h1').focus()}
 $('#snapshot').textContent=dateText(meta.snapshot)
